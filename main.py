@@ -156,6 +156,23 @@ st.markdown(
         background: #e2e8f0;
         color: #000000;
     }
+    section[data-testid="stSidebar"] textarea {
+        overflow-y: scroll !important;
+        scrollbar-width: auto !important;
+        resize: vertical !important;
+    }
+    section[data-testid="stSidebar"] textarea::-webkit-scrollbar {
+        width: 12px;
+    }
+    section[data-testid="stSidebar"] textarea::-webkit-scrollbar-track {
+        background: #e2e8f0;
+        border-radius: 6px;
+    }
+    section[data-testid="stSidebar"] textarea::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 6px;
+        border: 2px solid #e2e8f0;
+    }
     .yasal-uyari-bandi {
         margin-top: 16px;
         padding: 12px 18px;
@@ -209,11 +226,12 @@ with st.sidebar:
         k_sayac = st.session_state.taslak_sayaci
 
         yeni_sure = st.text_area(
-            "Metni Yapıştırın:",
+            "Metni Yapıştırın (Büyük Metin Desteği):",
             value=st.session_state.ham_sure,
-            height=220,
+            height=380,
+            max_chars=1_000_000,
             key=f"sure_alan_{k_sayac}",
-            placeholder="Word'den kopyaladığınız metni buraya yapıştırın...",
+            placeholder="Word'den kopyaladığınız uzun metinleri buraya yapıştırın...",
         )
 
         st.markdown("### 📚 Kaynak Bölümü")
