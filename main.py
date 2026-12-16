@@ -15,7 +15,7 @@ import streamlit.components.v1 as components
 # SİSTEM AYARLARI VE YETKİLENDİRME
 # ==============================================================================
 GELISTIRICI_SIFRESI = "tarum3791."  # Yazılım geliştirici giriş şifresi
-VARSAYILAN_GECIS_SURESI = 100.0  # Orta mod varsayılan akış süresi (saniye)
+VARSAYILAN_GECIS_SURESI = 200.0  # Orta mod varsayılan akış süresi (saniye)
 
 VARSAYILAN_METIN = """Yâsin
 Sûre-i Şerif’i
@@ -381,7 +381,7 @@ sahne_html = f"""
   }}
   body {{
     margin: 0;
-    padding: 6px 2px;
+    padding: 4px 2px;
     background: transparent;
     font-family: 'Segoe UI', Arial, sans-serif;
     color: #000000;
@@ -392,16 +392,11 @@ sahne_html = f"""
     gap: 20px;
     align-items: stretch;
   }}
-  @media (max-width: 900px) {{
-    .ana-grid {{
-      grid-template-columns: 1fr;
-    }}
-  }}
   .sahne-kapsayici {{
     background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
     border: 3px solid #0f172a;
     border-radius: 20px;
-    padding: 28px 28px 20px 28px;
+    padding: 24px 24px 18px 24px;
     min-height: 410px;
     display: flex;
     flex-direction: column;
@@ -410,19 +405,20 @@ sahne_html = f"""
   }}
   .ayet-orta-alan {{
     flex: 1;
-    max-height: 295px;
+    max-height: 300px;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
     text-align: center;
-    padding: 12px 10px;
+    padding: 8px 6px;
     width: 100%;
   }}
   @keyframes yukariKayGir {{
     0% {{
       opacity: 0;
-      transform: translateY(45px);
+      transform: translateY(35px);
     }}
     100% {{
       opacity: 1;
@@ -430,11 +426,12 @@ sahne_html = f"""
     }}
   }}
   .kayar-ayet-metni {{
-    font-size: clamp(1.35rem, 2.2vw, 2.4rem);
+    margin: auto 0;
+    font-size: clamp(1.3rem, 2.1vw, 2.3rem);
     font-weight: 900;
     color: #000000;
     line-height: 1.45;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.3px;
     width: 100%;
     white-space: pre-line;
     word-break: break-word;
@@ -443,25 +440,25 @@ sahne_html = f"""
   }}
   .sahne-alt-bar {{
     border-top: 2px solid #cbd5e1;
-    padding-top: 14px;
-    margin-top: 12px;
+    padding-top: 12px;
+    margin-top: 10px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
   }}
   .alt-bilgi-etiketi {{
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     font-weight: 800;
     color: #334155;
   }}
   .kaynak-rozeti {{
     background: #0f172a;
     color: #ffffff;
-    padding: 7px 18px;
+    padding: 6px 14px;
     border-radius: 999px;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
     font-weight: 800;
   }}
   .kum-saati-kutu {{
@@ -469,12 +466,12 @@ sahne_html = f"""
     border: 3px solid #0f172a;
     border-radius: 20px;
     min-height: 410px;
-    padding: 24px 20px;
+    padding: 20px 18px;
     display: flex;
     flex-direction: row;
     justify-content: center;
     align-items: center;
-    gap: 18px;
+    gap: 16px;
     box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
   }}
   .kum-saati-sol {{
@@ -485,8 +482,8 @@ sahne_html = f"""
   }}
   .hourglass {{
     position: relative;
-    width: 82px;
-    height: 140px;
+    width: 76px;
+    height: 130px;
     border-top: 8px solid #0f172a;
     border-bottom: 8px solid #0f172a;
     border-radius: 8px;
@@ -499,19 +496,19 @@ sahne_html = f"""
     animation: kumSaatiTersDon 6s ease-in-out infinite;
   }}
   .hg-top, .hg-bottom {{
-    width: 68px;
-    height: 60px;
+    width: 62px;
+    height: 55px;
     border: 3px solid #334155;
     position: relative;
     overflow: hidden;
     background: rgba(15, 23, 42, 0.04);
   }}
   .hg-top {{
-    border-radius: 4px 4px 34px 34px;
+    border-radius: 4px 4px 30px 30px;
     border-bottom: none;
   }}
   .hg-bottom {{
-    border-radius: 34px 34px 4px 4px;
+    border-radius: 30px 30px 4px 4px;
     border-top: none;
   }}
   .sand-top {{
@@ -538,7 +535,7 @@ sahne_html = f"""
   }}
   .sand-stream {{
     position: absolute;
-    top: 58px;
+    top: 53px;
     left: 50%;
     transform: translateX(-50%);
     width: 4px;
@@ -547,7 +544,7 @@ sahne_html = f"""
     z-index: 5;
   }}
   .hourglass-active .sand-stream {{
-    height: 64px;
+    height: 60px;
     animation: kumAkisi 0.4s linear infinite;
   }}
   @keyframes ustKumAzal {{
@@ -570,27 +567,95 @@ sahne_html = f"""
     90%, 100% {{ transform: rotate(180deg); }}
   }}
   .saat-durum-yazi {{
-    margin-top: 16px;
+    margin-top: 12px;
     font-weight: 900;
-    font-size: 0.9rem;
-    letter-spacing: 1px;
+    font-size: 0.85rem;
+    letter-spacing: 0.8px;
     color: #0f172a;
     text-align: center;
   }}
   .kum-saati-sag-not {{
     border-left: 2px solid #cbd5e1;
-    padding-left: 16px;
+    padding-left: 14px;
     color: #000000;
     font-weight: 900;
-    font-size: 1.02rem;
-    line-height: 1.5;
+    font-size: 0.98rem;
+    line-height: 1.45;
   }}
   .kum-saati-ayet-kaynak {{
     display: block;
-    margin-top: 8px;
-    font-size: 0.86rem;
+    margin-top: 6px;
+    font-size: 0.84rem;
     font-weight: 800;
     color: #334155;
+  }}
+
+  @media (max-width: 768px) {{
+    .ana-grid {{
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }}
+    .sahne-kapsayici {{
+      min-height: 360px;
+      padding: 16px 14px 12px 14px;
+      border-radius: 16px;
+    }}
+    .ayet-orta-alan {{
+      max-height: 265px;
+      padding: 4px 4px;
+    }}
+    .kayar-ayet-metni {{
+      line-height: 1.4;
+      letter-spacing: 0.1px;
+    }}
+    .sahne-alt-bar {{
+      flex-direction: column;
+      align-items: flex-start;
+      padding-top: 10px;
+      margin-top: 8px;
+      gap: 6px;
+    }}
+    .alt-bilgi-etiketi {{
+      font-size: 0.82rem;
+    }}
+    .kaynak-rozeti {{
+      font-size: 0.8rem;
+      padding: 5px 12px;
+    }}
+    .kum-saati-kutu {{
+      min-height: auto;
+      padding: 14px 12px;
+      gap: 12px;
+      border-radius: 16px;
+    }}
+    .hourglass {{
+      width: 58px;
+      height: 100px;
+      border-top-width: 6px;
+      border-bottom-width: 6px;
+    }}
+    .hg-top, .hg-bottom {{
+      width: 48px;
+      height: 42px;
+    }}
+    .sand-stream {{
+      top: 40px;
+    }}
+    .hourglass-active .sand-stream {{
+      height: 46px;
+    }}
+    .saat-durum-yazi {{
+      margin-top: 8px;
+      font-size: 0.76rem;
+    }}
+    .kum-saati-sag-not {{
+      padding-left: 12px;
+      font-size: 0.88rem;
+      line-height: 1.38;
+    }}
+    .kum-saati-ayet-kaynak {{
+      font-size: 0.78rem;
+    }}
   }}
 </style>
 </head>
@@ -628,7 +693,7 @@ sahne_html = f"""
     const gelistiriciAktif = {gelistirici_js};
     const akisKey = {akis_key};
 
-    const STORAGE_KEY = "sure_akis_durum_v8";
+    const STORAGE_KEY = "sure_akis_durum_v9";
 
     function imzaOzetOlustur(dizi) {{
       if (!Array.isArray(dizi) || dizi.length === 0) return "0:0";
@@ -688,16 +753,31 @@ sahne_html = f"""
 
     function boyutAyarla(divEl, metin) {{
       const uzunluk = metin.length;
-      if (uzunluk > 550) {{
-        divEl.style.fontSize = "1.15rem";
-      }} else if (uzunluk > 350) {{
-        divEl.style.fontSize = "1.35rem";
-      }} else if (uzunluk > 200) {{
-        divEl.style.fontSize = "1.6rem";
-      }} else if (uzunluk > 90) {{
-        divEl.style.fontSize = "1.95rem";
+      const mobil = window.innerWidth <= 768;
+      if (mobil) {{
+        if (uzunluk > 550) {{
+          divEl.style.fontSize = "0.95rem";
+        }} else if (uzunluk > 350) {{
+          divEl.style.fontSize = "1.05rem";
+        }} else if (uzunluk > 200) {{
+          divEl.style.fontSize = "1.18rem";
+        }} else if (uzunluk > 90) {{
+          divEl.style.fontSize = "1.32rem";
+        }} else {{
+          divEl.style.fontSize = "1.55rem";
+        }}
       }} else {{
-        divEl.style.fontSize = "2.35rem";
+        if (uzunluk > 550) {{
+          divEl.style.fontSize = "1.15rem";
+        }} else if (uzunluk > 350) {{
+          divEl.style.fontSize = "1.35rem";
+        }} else if (uzunluk > 200) {{
+          divEl.style.fontSize = "1.6rem";
+        }} else if (uzunluk > 90) {{
+          divEl.style.fontSize = "1.95rem";
+        }} else {{
+          divEl.style.fontSize = "2.35rem";
+        }}
       }}
     }}
 
@@ -712,7 +792,7 @@ sahne_html = f"""
 
     function renderAyet(idx, animasyonVer = true) {{
       if (!ayetler || ayetler.length === 0) {{
-        sahneEl.innerHTML = '<div class="kayar-ayet-metni" style="font-size:1.7rem;">Veri yok — Metin yüklenmedi</div>';
+        sahneEl.innerHTML = '<div class="kayar-ayet-metni" style="font-size:1.3rem;">Veri yok — Metin yüklenmedi</div>';
         altBilgiEl.textContent = gelistiriciAktif ? "Sol menüden metin yükleyin" : kaynakMetni;
         kumSaatiEl.classList.remove("hourglass-active");
         saatDurumEl.textContent = "Durdu";
@@ -720,6 +800,7 @@ sahne_html = f"""
       }}
 
       sahneEl.innerHTML = "";
+      sahneEl.scrollTop = 0;
       const div = document.createElement("div");
       div.className = "kayar-ayet-metni";
       if (!animasyonVer) {{
@@ -792,7 +873,7 @@ sahne_html = f"""
 </html>
 """
 
-components.html(sahne_html, height=450, scrolling=False)
+components.html(sahne_html, height=760, scrolling=False)
 
 # ==============================================================================
 # YASAL KORUMA VE SORUMLULUK REDDİ BANDI
