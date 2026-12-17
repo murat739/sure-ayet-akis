@@ -5,10 +5,13 @@
 # - Yazılım geliştiricisinin kullanım, içerik, yayın veya doğabilecek herhangi bir sonuçtan dolayı hiçbir hukuki veya teknik sorumluluğu yoktur.
 # ==============================================================================
 
+import base64
 import json
 import os
 import re
 import time
+import urllib.error
+import urllib.request
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -41,6 +44,78 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+
+# ==============================================================================
+# GITHUB SENKRONİZASYON YARDIMCILARI
+# ==============================================================================
+def _ayar_oku(anahtar: str, varsayilan: str = "") -> str:
+    """Önce st.secrets ardından ortam değişkenlerinden ayar okur."""
+    try:
+        if anahtar in st.secrets and st.secrets[anahtar]:
+            return str(st.secrets[anahtar]).strip()
+    except Exception:
+        pass
+    return os.environ.get(anahtar, varsayilan).strip()
+
+
+def github_dosya_icerigini_guncelle(icerik_metni: str, commit_mesaji: str) -> tuple[bool, str]:
+    """
+    GitHub Contents API kullanarak hedefteki dosyanın içeriğini günceller.
+    Dönüş: (basarili_mi, durum_mesaji)
+    """
+    token = _ayar_oku("GITHUB_TOKEN")
+    repo = _ayar_oku("GITHUB_REPO", "murat739/sure-ayet-akis")
+    branch = _ayar_oku("GITHUB_BRANCH", "main")
+    dosya_yolu = _ayar_oku("GITHUB_FILE_PATH", VERI_DOSYASI)
+
+    if not token:
+        return False, "GITHUB_TOKEN tanımlı değil; GitHub içeriği güncellenemedi."
+
+    api_url = f"https://api.github.com/repos/{repo}/contents/{dosya_yolu}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "sure-ayet-akis-streamlit",
+    }
+
+    mevcut_sha = None
+    get_url = f"{api_url}?ref={branch}"
+    req_get = urllib.request.Request(get_url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req_get, timeout=15) as resp:
+            veri = json.loads(resp.read().decode("utf-8"))
+            mevcut_sha = veri.get("sha")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            return False, f"GitHub dosya bilgisi alınamadı (HTTP {e.code})."
+    except Exception as e:
+        return False, f"GitHub bağlantı hatası: {e}"
+
+    encoded_icerik = base64.b64encode(icerik_metni.encode("utf-8")).decode("ascii")
+    payload: dict[str, object] = {
+        "message": commit_mesaji,
+        "content": encoded_icerik,
+        "branch": branch,
+    }
+    if mevcut_sha:
+        payload["sha"] = mevcut_sha
+
+    req_put = urllib.request.Request(
+        api_url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={**headers, "Content-Type": "application/json"},
+        method="PUT",
+    )
+    try:
+        with urllib.request.urlopen(req_put, timeout=15):
+            return True, "GitHub'daki aktif_sure.json içeriği temizlendi."
+    except urllib.error.HTTPError as e:
+        return False, f"GitHub güncelleme hatası (HTTP {e.code})."
+    except Exception as e:
+        return False, f"GitHub güncelleme isteği başarısız: {e}"
+
+
 # ==============================================================================
 # ORTAK YAYIN (JSON) İŞLEMLERİ
 # ==============================================================================
@@ -70,15 +145,27 @@ def sure_yukle() -> dict | None:
         return None
     try:
         with open(VERI_DOSYASI, "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+            return data if isinstance(data, dict) else None
     except (OSError, json.JSONDecodeError):
         return None
 
 
-def sure_sil() -> None:
-    """Yayındaki ortak sure dosyasını siler."""
-    if os.path.exists(VERI_DOSYASI):
-        os.remove(VERI_DOSYASI)
+def sure_sil(github_senkronize_et: bool = True) -> tuple[bool, str]:
+    """
+    Yerel aktif_sure.json içeriğini boşaltır ({}) ve istenirse
+    GitHub deposundaki aktif_sure.json içeriğini de boşaltıp commit eder.
+    """
+    bos_icerik = "{}\n"
+    with open(VERI_DOSYASI, "w", encoding="utf-8") as f:
+        f.write(bos_icerik)
+
+    if github_senkronize_et:
+        return github_dosya_icerigini_guncelle(
+            icerik_metni=bos_icerik,
+            commit_mesaji="Clear aktif_sure.json content from app",
+        )
+    return True, "Yerel aktif_sure.json içeriği temizlendi."
 
 
 # ==============================================================================
@@ -135,10 +222,15 @@ def hiz_modunu_uygula(mod_adi: str) -> None:
     st.session_state.akis_anahtari += 10
 
 
-def verileri_tamamen_sifirla(yetki_durumu_korunsun: bool = True, ortak_yayini_sil: bool = False) -> None:
+def verileri_tamamen_sifirla(
+    yetki_durumu_korunsun: bool = True,
+    ortak_yayini_sil: bool = False,
+) -> tuple[bool, str]:
     """Bellekteki sure, kaynak, bölüm listesi ve akış durumunu tamamen sıfırlar."""
+    gh_ok = True
+    gh_mesaj = ""
     if ortak_yayini_sil:
-        sure_sil()
+        gh_ok, gh_mesaj = sure_sil(github_senkronize_et=True)
 
     mevcut_yetki = st.session_state.get("gelistirici_yetkisi", False) if yetki_durumu_korunsun else False
     mevcut_hiz = st.session_state.get("gecis_suresi", VARSAYILAN_GECIS_SURESI)
@@ -159,6 +251,7 @@ def verileri_tamamen_sifirla(yetki_durumu_korunsun: bool = True, ortak_yayini_si
     st.session_state.gelistirici_yetkisi = mevcut_yetki
     st.session_state.taslak_sayaci = taslak_sayaci
     st.session_state.akis_anahtari = 1
+    return gh_ok, gh_mesaj
 
 
 # ==============================================================================
@@ -384,9 +477,12 @@ with st.sidebar:
 
         st.markdown("<br>", unsafe_allow_html=True)
         if st.button("🗑️ Sil ve Tamamen Sıfırla", use_container_width=True):
-            verileri_tamamen_sifirla(yetki_durumu_korunsun=True, ortak_yayini_sil=True)
-            st.success("Metin, kaynak, ortak yayın ve bellek verileri silindi.")
-            time.sleep(0.3)
+            gh_ok, gh_mesaj = verileri_tamamen_sifirla(yetki_durumu_korunsun=True, ortak_yayini_sil=True)
+            if gh_ok:
+                st.success(f"Metin, kaynak ve bellek verileri silindi. {gh_mesaj}")
+            else:
+                st.warning(f"Yerel veriler silindi ancak GitHub senkronizasyonu tamamlanamadı: {gh_mesaj}")
+            time.sleep(0.5)
             st.rerun()
 
     st.markdown("---")
