@@ -6,14 +6,16 @@
 # ==============================================================================
 
 import json
+import os
 import re
 import time
 import streamlit as st
 import streamlit.components.v1 as components
 
 # ==============================================================================
-# SİSTEM AYARLARI VE YETKİLENDİRME
+# SİSTEM AYARLARI, YETKİLENDİRME VE ORTAK YAYIN DOSYASI
 # ==============================================================================
+VERI_DOSYASI = "aktif_sure.json"
 GELISTIRICI_SIFRESI = "tarum3791."  # Yazılım geliştirici giriş şifresi
 VARSAYILAN_GECIS_SURESI = 200.0  # Orta mod varsayılan akış süresi (saniye)
 
@@ -40,6 +42,46 @@ st.set_page_config(
 )
 
 # ==============================================================================
+# ORTAK YAYIN (JSON) İŞLEMLERİ
+# ==============================================================================
+def sure_kaydet(
+    sure_adi: str,
+    ayetler: list[str],
+    kaynak: str = "",
+    varsayilan_hiz: float = VARSAYILAN_GECIS_SURESI,
+) -> str:
+    """Yönetici tarafından yayınlanan sureyi ortak dosyaya kaydeder ve yayın kimliğini döndürür."""
+    yayin_id = f"{sure_adi.strip()}::{len(ayetler)}::{time.time_ns()}"
+    veri = {
+        "sure_adi": sure_adi.strip(),
+        "kaynak": kaynak.strip() if kaynak and kaynak.strip() else sure_adi.strip(),
+        "ayetler": ayetler,
+        "hiz": float(varsayilan_hiz),
+        "yayin_id": yayin_id,
+    }
+    with open(VERI_DOSYASI, "w", encoding="utf-8") as f:
+        json.dump(veri, f, ensure_ascii=False, indent=2)
+    return yayin_id
+
+
+def sure_yukle() -> dict | None:
+    """Siteye giren herhangi bir kullanıcının güncel yayındaki sureyi okumasını sağlar."""
+    if not os.path.exists(VERI_DOSYASI):
+        return None
+    try:
+        with open(VERI_DOSYASI, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def sure_sil() -> None:
+    """Yayındaki ortak sure dosyasını siler."""
+    if os.path.exists(VERI_DOSYASI):
+        os.remove(VERI_DOSYASI)
+
+
+# ==============================================================================
 # METİN İŞLEME, HIZ VE BELLEK SIFIRLAMA FONKSİYONLARI
 # ==============================================================================
 def kaynak_etiketi_olustur(ham_kaynak: str) -> str:
@@ -48,9 +90,11 @@ def kaynak_etiketi_olustur(ham_kaynak: str) -> str:
         return f"Kaynak: {ham_kaynak.strip()}"
     return "Kaynak: Belirtilmedi"
 
+
 def _numarali_mi(satir: str) -> bool:
     """Satırın başında ayet numarası olup olmadığını kontrol eder."""
     return bool(re.match(r"^(?:\(\d{1,3}\)|\[\d{1,3}\]|\d{1,3}[.)])\s*\S", satir.strip()))
+
 
 def sure_ayetlerini_hazirla(ham_metin: str) -> list[str]:
     """
@@ -82,6 +126,7 @@ def sure_ayetlerini_hazirla(ham_metin: str) -> list[str]:
     parcalar.extend(sonraki_bolumler)
     return parcalar
 
+
 def hiz_modunu_uygula(mod_adi: str) -> None:
     """Seçilen Hızlı / Orta / Yavaş moduna göre geçiş süresini ve kayma hızını günceller."""
     st.session_state.hiz_modu = mod_adi
@@ -89,8 +134,12 @@ def hiz_modunu_uygula(mod_adi: str) -> None:
     st.session_state.animasyon_suresi = float(HIZ_MODLARI[mod_adi]["animasyon_sn"])
     st.session_state.akis_anahtari += 10
 
-def verileri_tamamen_sifirla(yetki_durumu_korunsun: bool = True) -> None:
+
+def verileri_tamamen_sifirla(yetki_durumu_korunsun: bool = True, ortak_yayini_sil: bool = False) -> None:
     """Bellekteki sure, kaynak, bölüm listesi ve akış durumunu tamamen sıfırlar."""
+    if ortak_yayini_sil:
+        sure_sil()
+
     mevcut_yetki = st.session_state.get("gelistirici_yetkisi", False) if yetki_durumu_korunsun else False
     mevcut_hiz = st.session_state.get("gecis_suresi", VARSAYILAN_GECIS_SURESI)
     mevcut_mod = st.session_state.get("hiz_modu", "Orta")
@@ -102,6 +151,7 @@ def verileri_tamamen_sifirla(yetki_durumu_korunsun: bool = True) -> None:
     st.session_state.ham_sure = ""
     st.session_state.ham_kaynak = ""
     st.session_state.ayetler = []
+    st.session_state.aktif_yayin_id = None
     st.session_state.oynatiliyor = False
     st.session_state.gecis_suresi = float(mevcut_hiz)
     st.session_state.hiz_modu = mevcut_mod
@@ -110,8 +160,9 @@ def verileri_tamamen_sifirla(yetki_durumu_korunsun: bool = True) -> None:
     st.session_state.taslak_sayaci = taslak_sayaci
     st.session_state.akis_anahtari = 1
 
+
 # ==============================================================================
-# OTURUM DURUMU (SESSION STATE) İLK BAŞLATMA (KALICI KAYIT YOKTUR)
+# OTURUM DURUMU (SESSION STATE) İLK BAŞLATMA VE ORTAK YAYIN SENKRONİZASYONU
 # ==============================================================================
 if "ham_sure" not in st.session_state:
     st.session_state.ham_sure = VARSAYILAN_METIN
@@ -119,6 +170,8 @@ if "ham_kaynak" not in st.session_state:
     st.session_state.ham_kaynak = VARSAYILAN_KAYNAK
 if "ayetler" not in st.session_state:
     st.session_state.ayetler = sure_ayetlerini_hazirla(VARSAYILAN_METIN)
+if "aktif_yayin_id" not in st.session_state:
+    st.session_state.aktif_yayin_id = None
 if "oynatiliyor" not in st.session_state:
     st.session_state.oynatiliyor = True
 if "hiz_modu" not in st.session_state:
@@ -133,6 +186,21 @@ if "taslak_sayaci" not in st.session_state:
     st.session_state.taslak_sayaci = 0
 if "akis_anahtari" not in st.session_state:
     st.session_state.akis_anahtari = 1
+
+yayin_verisi = sure_yukle()
+if yayin_verisi and yayin_verisi.get("ayetler"):
+    gelen_yayin_id = yayin_verisi.get("yayin_id") or (
+        f"{yayin_verisi.get('sure_adi', '')}::{len(yayin_verisi['ayetler'])}"
+    )
+    if st.session_state.aktif_yayin_id != gelen_yayin_id:
+        st.session_state.aktif_yayin_id = gelen_yayin_id
+        st.session_state.ayetler = list(yayin_verisi["ayetler"])
+        st.session_state.ham_sure = "\n\n".join(yayin_verisi["ayetler"])
+        st.session_state.ham_kaynak = yayin_verisi.get("kaynak") or yayin_verisi.get("sure_adi", "")
+        if yayin_verisi.get("hiz"):
+            st.session_state.gecis_suresi = float(yayin_verisi["hiz"])
+        st.session_state.oynatiliyor = True
+        st.session_state.akis_anahtari += 1
 
 # ==============================================================================
 # KOPYALAMA KORUMASI VE GENEL SAYFA STİLİ
@@ -269,14 +337,22 @@ with st.sidebar:
             if st.button("📥 Yeni Yükle", type="primary", use_container_width=True):
                 hazir_ayetler = sure_ayetlerini_hazirla(yeni_sure)
                 if hazir_ayetler:
-                    verileri_tamamen_sifirla(yetki_durumu_korunsun=True)
+                    kaynak_adi = yeni_kaynak.strip() if yeni_kaynak.strip() else "Yayınlanan Sure"
+                    verileri_tamamen_sifirla(yetki_durumu_korunsun=True, ortak_yayini_sil=False)
+                    yayin_id = sure_kaydet(
+                        sure_adi=kaynak_adi,
+                        ayetler=hazir_ayetler,
+                        kaynak=yeni_kaynak.strip(),
+                        varsayilan_hiz=float(secilen_hiz),
+                    )
+                    st.session_state.aktif_yayin_id = yayin_id
                     st.session_state.ham_sure = yeni_sure
                     st.session_state.ham_kaynak = yeni_kaynak.strip()
                     st.session_state.ayetler = hazir_ayetler
                     st.session_state.gecis_suresi = float(secilen_hiz)
                     st.session_state.oynatiliyor = True
                     st.session_state.akis_anahtari = 1
-                    st.success(f"Yeni metin yüklendi ({len(hazir_ayetler)} bölüm).")
+                    st.success(f"Yeni metin yüklendi ve yayına alındı ({len(hazir_ayetler)} bölüm).")
                     time.sleep(0.3)
                     st.rerun()
                 else:
@@ -286,13 +362,21 @@ with st.sidebar:
             if st.button("🔄 Güncelle", use_container_width=True):
                 hazir_ayetler = sure_ayetlerini_hazirla(yeni_sure)
                 if hazir_ayetler:
+                    kaynak_adi = yeni_kaynak.strip() if yeni_kaynak.strip() else "Yayınlanan Sure"
+                    yayin_id = sure_kaydet(
+                        sure_adi=kaynak_adi,
+                        ayetler=hazir_ayetler,
+                        kaynak=yeni_kaynak.strip(),
+                        varsayilan_hiz=float(secilen_hiz),
+                    )
+                    st.session_state.aktif_yayin_id = yayin_id
                     st.session_state.ham_sure = yeni_sure
                     st.session_state.ham_kaynak = yeni_kaynak.strip()
                     st.session_state.ayetler = hazir_ayetler
                     st.session_state.gecis_suresi = float(secilen_hiz)
                     st.session_state.oynatiliyor = True
                     st.session_state.akis_anahtari = 1
-                    st.success("Metin ve kaynak güncellendi.")
+                    st.success("Metin ve kaynak güncellendi ve herkese yayınlandı.")
                     time.sleep(0.3)
                     st.rerun()
                 else:
@@ -300,8 +384,8 @@ with st.sidebar:
 
         st.markdown("<br>", unsafe_allow_html=True)
         if st.button("🗑️ Sil ve Tamamen Sıfırla", use_container_width=True):
-            verileri_tamamen_sifirla(yetki_durumu_korunsun=True)
-            st.success("Metin, kaynak ve bellek verileri silindi.")
+            verileri_tamamen_sifirla(yetki_durumu_korunsun=True, ortak_yayini_sil=True)
+            st.success("Metin, kaynak, ortak yayın ve bellek verileri silindi.")
             time.sleep(0.3)
             st.rerun()
 
@@ -316,11 +400,11 @@ with st.sidebar:
     )
 
 # ==============================================================================
-# ANA EKRAN ÜST BAŞLIK, KULLANICI DURDUR/DEVAM KONTROLÜ VE GELİŞTİRİCİ PANELİ
+# ANA EKRAN ÜST BAŞLIK, KULLANICI KONTROLLERİ VE GELİŞTİRİCİ PANELİ
 # ==============================================================================
 st.markdown("<h2 style='color:#0f172a; font-weight:900; margin-bottom:0.5rem;'>📖 Sure ve Ayet Akış Ekranı</h2>", unsafe_allow_html=True)
 
-k_col1, k_col2, k_col3 = st.columns([1.3, 1.3, 3.4])
+k_col1, k_col2, k_col3, k_col4, k_col5 = st.columns([1.2, 1.2, 1.2, 1.2, 2.2])
 with k_col1:
     if st.button("⏸️ Ayeti Durdur", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
         st.session_state.oynatiliyor = False
@@ -332,6 +416,14 @@ with k_col2:
         st.session_state.akis_anahtari += 1
         st.rerun()
 with k_col3:
+    if st.button("⏮️ Önceki Ayet", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
+        st.session_state.akis_anahtari -= 100000
+        st.rerun()
+with k_col4:
+    if st.button("⏭️ Sonraki Ayet", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
+        st.session_state.akis_anahtari += 100000
+        st.rerun()
+with k_col5:
     durum_metni = "Akış Yayında (Sürekli Çevrim)" if st.session_state.oynatiliyor else "Ayet Durduruldu"
     st.markdown(
         f"<div style='padding-top:10px; font-weight:800; color:#0f172a;'>Durum: <b>{durum_metni}</b></div>",
@@ -359,17 +451,21 @@ if st.session_state.gelistirici_yetkisi:
             unsafe_allow_html=True,
         )
 
-    btn1, btn2, btn3 = st.columns([1.2, 1.2, 3.6])
+    btn1, btn2, btn3, btn4 = st.columns([1.2, 1.1, 1.1, 2.6])
     with btn1:
         if st.button("▶️ Baştan Yayına Al", type="primary", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
             st.session_state.oynatiliyor = True
             st.session_state.akis_anahtari = 1
             st.rerun()
     with btn2:
+        if st.button("⏮️ Önceki", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
+            st.session_state.akis_anahtari -= 100000
+            st.rerun()
+    with btn3:
         if st.button("⏭️ Sonraki", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
             st.session_state.akis_anahtari += 100000
             st.rerun()
-    with btn3:
+    with btn4:
         st.markdown(
             f"<div style='padding-top:10px; font-weight:800; color:#334155;'>Toplam Bölüm: <b>{len(st.session_state.ayetler)}</b></div>",
             unsafe_allow_html=True,
@@ -875,6 +971,10 @@ sahne_html = f"""
       renderAyet(0, true);
     }} else if (akisKey >= 100000 && ayetler.length > 0) {{
       indeks = (indeks + 1) % ayetler.length;
+      kalanSn = gecisSn;
+      renderAyet(indeks, true);
+    }} else if (akisKey <= -100000 && ayetler.length > 0) {{
+      indeks = (indeks - 1 + ayetler.length) % ayetler.length;
       kalanSn = gecisSn;
       renderAyet(indeks, true);
     }} else if (ayetler.length > 0) {{
