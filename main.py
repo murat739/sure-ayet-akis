@@ -169,7 +169,7 @@ def sure_sil(github_senkronize_et: bool = True) -> tuple[bool, str]:
 
 
 # ==============================================================================
-# METİN İŞLEME, HIZ VE BELLEK SIFIRLAMA FONKSİYONLARI
+# METİN İŞLEME, HIZ, AYET GEÇİŞ VE BELLEK SIFIRLAMA FONKSİYONLARI
 # ==============================================================================
 def kaynak_etiketi_olustur(ham_kaynak: str) -> str:
     """Kaynağı hiçbir büyük/küçük harf veya metin değişikliği yapmadan birebir döndürür."""
@@ -222,6 +222,24 @@ def hiz_modunu_uygula(mod_adi: str) -> None:
     st.session_state.akis_anahtari += 10
 
 
+def onceki_ayete_gec() -> None:
+    """Bir önceki ayete/bölüme geçer ve akış anahtarını günceller."""
+    toplam = len(st.session_state.get("ayetler", []))
+    if toplam > 0:
+        mevcut = int(st.session_state.get("aktif_index", 0))
+        st.session_state.aktif_index = (mevcut - 1) % toplam
+        st.session_state.akis_anahtari = int(st.session_state.get("akis_anahtari", 1)) + 1
+
+
+def sonraki_ayete_gec() -> None:
+    """Bir sonraki ayete/bölüme geçer ve akış anahtarını günceller."""
+    toplam = len(st.session_state.get("ayetler", []))
+    if toplam > 0:
+        mevcut = int(st.session_state.get("aktif_index", 0))
+        st.session_state.aktif_index = (mevcut + 1) % toplam
+        st.session_state.akis_anahtari = int(st.session_state.get("akis_anahtari", 1)) + 1
+
+
 def verileri_tamamen_sifirla(
     yetki_durumu_korunsun: bool = True,
     ortak_yayini_sil: bool = False,
@@ -243,6 +261,7 @@ def verileri_tamamen_sifirla(
     st.session_state.ham_sure = ""
     st.session_state.ham_kaynak = ""
     st.session_state.ayetler = []
+    st.session_state.aktif_index = 0
     st.session_state.aktif_yayin_id = None
     st.session_state.oynatiliyor = False
     st.session_state.gecis_suresi = float(mevcut_hiz)
@@ -263,6 +282,8 @@ if "ham_kaynak" not in st.session_state:
     st.session_state.ham_kaynak = VARSAYILAN_KAYNAK
 if "ayetler" not in st.session_state:
     st.session_state.ayetler = sure_ayetlerini_hazirla(VARSAYILAN_METIN)
+if "aktif_index" not in st.session_state:
+    st.session_state.aktif_index = 0
 if "aktif_yayin_id" not in st.session_state:
     st.session_state.aktif_yayin_id = None
 if "oynatiliyor" not in st.session_state:
@@ -288,12 +309,20 @@ if yayin_verisi and yayin_verisi.get("ayetler"):
     if st.session_state.aktif_yayin_id != gelen_yayin_id:
         st.session_state.aktif_yayin_id = gelen_yayin_id
         st.session_state.ayetler = list(yayin_verisi["ayetler"])
+        st.session_state.aktif_index = 0
         st.session_state.ham_sure = "\n\n".join(yayin_verisi["ayetler"])
         st.session_state.ham_kaynak = yayin_verisi.get("kaynak") or yayin_verisi.get("sure_adi", "")
         if yayin_verisi.get("hiz"):
             st.session_state.gecis_suresi = float(yayin_verisi["hiz"])
         st.session_state.oynatiliyor = True
         st.session_state.akis_anahtari += 1
+
+if st.session_state.ayetler:
+    st.session_state.aktif_index = max(
+        0, min(int(st.session_state.aktif_index), len(st.session_state.ayetler) - 1)
+    )
+else:
+    st.session_state.aktif_index = 0
 
 # ==============================================================================
 # KOPYALAMA KORUMASI VE GENEL SAYFA STİLİ
@@ -442,6 +471,7 @@ with st.sidebar:
                     st.session_state.ham_sure = yeni_sure
                     st.session_state.ham_kaynak = yeni_kaynak.strip()
                     st.session_state.ayetler = hazir_ayetler
+                    st.session_state.aktif_index = 0
                     st.session_state.gecis_suresi = float(secilen_hiz)
                     st.session_state.oynatiliyor = True
                     st.session_state.akis_anahtari = 1
@@ -466,6 +496,7 @@ with st.sidebar:
                     st.session_state.ham_sure = yeni_sure
                     st.session_state.ham_kaynak = yeni_kaynak.strip()
                     st.session_state.ayetler = hazir_ayetler
+                    st.session_state.aktif_index = 0
                     st.session_state.gecis_suresi = float(secilen_hiz)
                     st.session_state.oynatiliyor = True
                     st.session_state.akis_anahtari = 1
@@ -512,13 +543,19 @@ with k_col2:
         st.session_state.akis_anahtari += 1
         st.rerun()
 with k_col3:
-    if st.button("⏮️ Önceki Ayet", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
-        st.session_state.akis_anahtari -= 100000
-        st.rerun()
+    st.button(
+        "⏮️ Önceki Ayet",
+        on_click=onceki_ayete_gec,
+        use_container_width=True,
+        disabled=not bool(st.session_state.ayetler),
+    )
 with k_col4:
-    if st.button("⏭️ Sonraki Ayet", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
-        st.session_state.akis_anahtari += 100000
-        st.rerun()
+    st.button(
+        "⏭️ Sonraki Ayet",
+        on_click=sonraki_ayete_gec,
+        use_container_width=True,
+        disabled=not bool(st.session_state.ayetler),
+    )
 with k_col5:
     durum_metni = "Akış Yayında (Sürekli Çevrim)" if st.session_state.oynatiliyor else "Ayet Durduruldu"
     st.markdown(
@@ -547,25 +584,36 @@ if st.session_state.gelistirici_yetkisi:
             unsafe_allow_html=True,
         )
 
-    btn1, btn2, btn3, btn4 = st.columns([1.2, 1.1, 1.1, 2.6])
-    with btn1:
-        if st.button("▶️ Baştan Yayına Al", type="primary", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
-            st.session_state.oynatiliyor = True
-            st.session_state.akis_anahtari = 1
-            st.rerun()
-    with btn2:
-        if st.button("⏮️ Önceki", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
-            st.session_state.akis_anahtari -= 100000
-            st.rerun()
-    with btn3:
-        if st.button("⏭️ Sonraki", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
-            st.session_state.akis_anahtari += 100000
-            st.rerun()
-    with btn4:
-        st.markdown(
-            f"<div style='padding-top:10px; font-weight:800; color:#334155;'>Toplam Bölüm: <b>{len(st.session_state.ayetler)}</b></div>",
-            unsafe_allow_html=True,
-        )
+st.markdown("<br>", unsafe_allow_html=True)
+
+btn1, btn2, btn3, btn4 = st.columns([1.2, 1.1, 1.1, 2.6])
+with btn1:
+    if st.button("▶️ Baştan Yayına Al", type="primary", use_container_width=True, disabled=not bool(st.session_state.ayetler)):
+        st.session_state.aktif_index = 0
+        st.session_state.oynatiliyor = True
+        st.session_state.akis_anahtari = 1
+        st.rerun()
+with btn2:
+    st.button(
+        "⏮️ Önceki",
+        on_click=onceki_ayete_gec,
+        use_container_width=True,
+        disabled=not bool(st.session_state.ayetler),
+    )
+with btn3:
+    st.button(
+        "⏭️ Sonraki",
+        on_click=sonraki_ayete_gec,
+        use_container_width=True,
+        disabled=not bool(st.session_state.ayetler),
+    )
+with btn4:
+    aktif_gosterge = (st.session_state.aktif_index + 1) if st.session_state.ayetler else 0
+    st.markdown(
+        f"<div style='padding-top:10px; font-weight:800; color:#334155;'>"
+        f"Bölüm: <b>{aktif_gosterge} / {len(st.session_state.ayetler)}</b></div>",
+        unsafe_allow_html=True,
+    )
 
 # ==============================================================================
 # TARAYICI TABANLI KESİNTİSİZ KAYAN AYET SAHNESİ VE KUM SAATİ
@@ -577,6 +625,7 @@ anim_sn = float(st.session_state.animasyon_suresi)
 oynatiliyor_js = "true" if st.session_state.oynatiliyor else "false"
 gelistirici_js = "true" if st.session_state.gelistirici_yetkisi else "false"
 akis_key = int(st.session_state.akis_anahtari)
+aktif_index_init = int(st.session_state.aktif_index)
 
 sahne_html = f"""
 <!DOCTYPE html>
@@ -902,8 +951,9 @@ sahne_html = f"""
     const oynatiliyor = {oynatiliyor_js};
     const gelistiriciAktif = {gelistirici_js};
     const akisKey = {akis_key};
+    const aktifIndexInit = {aktif_index_init};
 
-    const STORAGE_KEY = "sure_akis_durum_v9";
+    const STORAGE_KEY = "sure_akis_durum_v10";
 
     function imzaOzetOlustur(dizi) {{
       if (!Array.isArray(dizi) || dizi.length === 0) return "0:0";
@@ -943,10 +993,10 @@ sahne_html = f"""
     const listeImzasi = imzaOzetOlustur(ayetler);
     const onceki = durumOku();
 
-    let indeks = 0;
+    let indeks = ayetler.length > 0 ? ((aktifIndexInit % ayetler.length) + ayetler.length) % ayetler.length : 0;
     let kalanSn = gecisSn;
 
-    if (onceki && onceki.imza === listeImzasi && ayetler.length > 0 && akisKey !== 1) {{
+    if (onceki && onceki.imza === listeImzasi && ayetler.length > 0 && onceki.akisKey === akisKey) {{
       indeks = Math.min(Math.max(0, onceki.indeks || 0), ayetler.length - 1);
       kalanSn = (typeof onceki.kalanSn === "number" && onceki.kalanSn > 0) ? onceki.kalanSn : gecisSn;
     }}
@@ -994,6 +1044,7 @@ sahne_html = f"""
     function kaydet() {{
       durumYaz({{
         imza: listeImzasi,
+        akisKey: akisKey,
         indeks: indeks,
         kalanSn: kalanSn,
         oynatiliyor: oynatiliyor
@@ -1061,20 +1112,8 @@ sahne_html = f"""
       donguTimer = null;
     }}
 
-    if (akisKey === 1 && ayetler.length > 0) {{
-      indeks = 0;
-      kalanSn = gecisSn;
-      renderAyet(0, true);
-    }} else if (akisKey >= 100000 && ayetler.length > 0) {{
-      indeks = (indeks + 1) % ayetler.length;
-      kalanSn = gecisSn;
+    if (ayetler.length > 0) {{
       renderAyet(indeks, true);
-    }} else if (akisKey <= -100000 && ayetler.length > 0) {{
-      indeks = (indeks - 1 + ayetler.length) % ayetler.length;
-      kalanSn = gecisSn;
-      renderAyet(indeks, true);
-    }} else if (ayetler.length > 0) {{
-      renderAyet(indeks, oynatiliyor);
     }} else {{
       renderAyet(0, false);
     }}
