@@ -19,7 +19,7 @@ import streamlit.components.v1 as components
 # SİSTEM AYARLARI, YETKİLENDİRME VE ORTAK YAYIN DOSYASI
 # ==============================================================================
 VERI_DOSYASI = "aktif_sure.json"
-GELISTIRICI_SIFRESI = "tarum3791."  # Yazılım geliştirici giriş şifresi
+GELISTIRICI_SIFRESI = "lebis9791."  # Yazılım geliştirici giriş şifresi
 VARSAYILAN_GECIS_SURESI = 200.0  # Orta mod varsayılan akış süresi (saniye)
 
 VARSAYILAN_METIN = """Yâsin
